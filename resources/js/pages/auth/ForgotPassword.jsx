@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import apiClient from '@/services/apiClient';
 import toast from 'react-hot-toast';
+import TurnstileWidget, { useTurnstile } from '@/components/TurnstileWidget';
 
 function Aurora() {
     return (
@@ -29,22 +30,36 @@ export default function ForgotPassword() {
     const [submitting, setSubmitting] = useState(false);
     const [sent, setSent] = useState(false);
     const [error, setError] = useState('');
+    const [turnstileError, setTurnstileError] = useState('');
+    const turnstile = useTurnstile();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (turnstile.enabled && !turnstile.token) {
+            setTurnstileError('Please complete the security check and try again.');
+            return;
+        }
         setSubmitting(true);
         setError('');
+        setTurnstileError('');
         try {
-            await apiClient.post('/forgot-password', { email });
+            await apiClient.post('/forgot-password', turnstile.enabled ? { email, 'cf-turnstile-response': turnstile.token } : { email });
             setSent(true);
         } catch (err) {
+            const errors = err.response?.data?.errors;
             if (err.response?.status === 422) {
-                setError(err.response.data.errors?.email?.[0] || 'Invalid email address.');
+                if (errors?.turnstile) {
+                    setTurnstileError(errors.turnstile[0]);
+                } else {
+                    setError(errors?.email?.[0] || 'Invalid email address.');
+                }
             } else if (err.response?.status === 404) {
                 setSent(true);
             } else {
                 toast.error(err.response?.data?.message || 'Security system error. Try again.');
             }
+            // A Turnstile token works once; get a fresh one for the next attempt.
+            turnstile.reset();
         } finally {
             setSubmitting(false);
         }
@@ -112,6 +127,21 @@ export default function ForgotPassword() {
                                     placeholder="name@mge-eng.com" />
                                 {error && <p className="mt-1.5 text-[11px] font-bold text-red-300">{error}</p>}
                             </div>
+
+                            {turnstile.enabled && (
+                                <div>
+                                    <TurnstileWidget
+                                        siteKey={turnstile.siteKey}
+                                        theme="dark"
+                                        widgetRef={turnstile.widgetRef}
+                                        onToken={(token) => {
+                                            turnstile.setToken(token);
+                                            if (token) setTurnstileError('');
+                                        }}
+                                    />
+                                    {turnstileError && <p role="alert" className="mt-1.5 text-[11px] font-bold text-red-300">{turnstileError}</p>}
+                                </div>
+                            )}
 
                             <button type="submit" disabled={submitting}
                                 className="group relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-r from-lime-400 to-emerald-500 px-4 py-4 text-sm font-black text-emerald-950 shadow-lg shadow-lime-500/25 transition-all hover:from-lime-300 hover:to-emerald-400 active:scale-[0.98] disabled:opacity-70">

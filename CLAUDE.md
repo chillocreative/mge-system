@@ -159,6 +159,7 @@ php artisan db:seed
 ## Notes
 
 - Monthly Progress Report deployment prerequisites and limits: see docs/MONTHLY-REPORT-DEPLOY.md
+- Cloudflare Turnstile guards login/register/forgot-password (and the native token routes): keys, behaviour and rollout order in docs/TURNSTILE.md. Set `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` in the production `.env`.
 - CORS configured in `config/cors.php`
 - Broadcasting auth: `POST /api/broadcasting/auth`
 - PDF generation uses DomPDF via service classes

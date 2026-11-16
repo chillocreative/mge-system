@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import authService from '@/services/authService';
+import TurnstileWidget, { useTurnstile } from '@/components/TurnstileWidget';
 import toast from 'react-hot-toast';
 
 function Aurora() {
@@ -32,6 +33,7 @@ export default function Register() {
     const [submitting, setSubmitting] = useState(false);
     const [registered, setRegistered] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const turnstile = useTurnstile();
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -40,10 +42,14 @@ export default function Register() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (turnstile.enabled && !turnstile.token) {
+            setErrors({ turnstile: ['Please complete the security check and try again.'] });
+            return;
+        }
         setSubmitting(true);
         setErrors({});
         try {
-            await authService.register(formData);
+            await authService.register(turnstile.enabled ? { ...formData, 'cf-turnstile-response': turnstile.token } : formData);
             setRegistered(true);
         } catch (error) {
             if (error.response?.status === 422) {
@@ -51,6 +57,8 @@ export default function Register() {
             } else {
                 toast.error(error.response?.data?.message || 'Registration failed');
             }
+            // A Turnstile token works once; get a fresh one for the next attempt.
+            turnstile.reset();
         } finally {
             setSubmitting(false);
         }
@@ -179,6 +187,21 @@ export default function Register() {
                         <div className="rounded-xl border border-lime-300/15 bg-lime-300/5 px-4 py-3 text-[11px] font-medium leading-relaxed text-emerald-100/70">
                             Note: Registration requests are subject to <span className="font-bold text-lime-300">manual verification</span> by the HR department.
                         </div>
+
+                        {turnstile.enabled && (
+                            <div>
+                                <TurnstileWidget
+                                    siteKey={turnstile.siteKey}
+                                    theme="dark"
+                                    widgetRef={turnstile.widgetRef}
+                                    onToken={(token) => {
+                                        turnstile.setToken(token);
+                                        if (token) setErrors((current) => ({ ...current, turnstile: undefined }));
+                                    }}
+                                />
+                                {errors.turnstile && <p role="alert" className="mt-1.5 text-[11px] font-bold text-red-300">{errors.turnstile[0]}</p>}
+                            </div>
+                        )}
 
                         <button type="submit" disabled={submitting} className="group relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-r from-lime-400 to-emerald-500 px-4 py-4 text-sm font-black text-emerald-950 shadow-lg shadow-lime-500/25 transition-all hover:from-lime-300 hover:to-emerald-400 active:scale-[0.98] disabled:opacity-70">
                             <span className="relative z-10 flex items-center gap-2">

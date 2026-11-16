@@ -46,8 +46,10 @@ Use this for connectivity checks and future force-update gating.
 ### 2. Login → get a token (public, throttled 6/min)
 `POST /api/auth/login`
 ```json
-{ "email": "user@mge-eng.com", "password": "secret", "device_name": "Pixel 8 - Flutter" }
+{ "email": "user@mge-eng.com", "password": "secret", "device_name": "Pixel 8 - Flutter", "cf-turnstile-response": "<Turnstile token>" }
 ```
+> When Cloudflare Turnstile is active on the server, `cf-turnstile-response` is required (also on
+> `/auth/register`); without it the call is refused with `422`. See [TURNSTILE.md](TURNSTILE.md).
 Response:
 ```json
 {

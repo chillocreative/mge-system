@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if ($turnstileSiteKey = app(\App\Services\Turnstile\TurnstileVerifier::class)->siteKeyForClient())
+    <meta name="turnstile-site-key" content="{{ $turnstileSiteKey }}">
+    @endif
     <title>{{ config('app.name', 'MGE-PMS') }}</title>
     <link rel="icon" type="image/png" href="/logo.png">
     <link rel="apple-touch-icon" href="/logo.png">

@@ -81,9 +81,10 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
+// Public sign-in / sign-up entry points sit behind the Cloudflare Turnstile bot check.
+Route::post('/login', [AuthController::class, 'login'])->middleware('turnstile');
+Route::post('/register', [AuthController::class, 'register'])->middleware('turnstile');
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware(['throttle:6,1', 'turnstile']);
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:6,1');
 
 /*
@@ -94,8 +95,8 @@ Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middle
 | obtain a Sanctum Bearer token, then call any /api/* route with
 | `Authorization: Bearer <token>`.
 */
-Route::post('/auth/login', [AuthController::class, 'tokenLogin'])->middleware('throttle:6,1');
-Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+Route::post('/auth/login', [AuthController::class, 'tokenLogin'])->middleware(['throttle:6,1', 'turnstile']);
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware(['throttle:6,1', 'turnstile']);
 
 // Health / version probe (connectivity + mobile force-update checks)
 Route::get('/health', function () {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
+import TurnstileWidget, { useTurnstile } from '@/components/TurnstileWidget';
 
 function Aurora() {
     return (
@@ -47,6 +48,7 @@ export default function Login() {
     const [errors, setErrors] = useState({});
     const [submitting, setSubmitting] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const turnstile = useTurnstile();
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -55,10 +57,14 @@ export default function Login() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (turnstile.enabled && !turnstile.token) {
+            setErrors({ turnstile: ['Please complete the security check and try again.'] });
+            return;
+        }
         setSubmitting(true);
         setErrors({});
         try {
-            await login(formData);
+            await login(turnstile.enabled ? { ...formData, 'cf-turnstile-response': turnstile.token } : formData);
             toast.success('Access Granted. Welcome back.');
             navigate(from, { replace: true });
         } catch (error) {
@@ -67,6 +73,8 @@ export default function Login() {
             } else {
                 toast.error(error.response?.data?.message || 'Authentication failed');
             }
+            // A Turnstile token works once; get a fresh one for the next attempt.
+            turnstile.reset();
         } finally {
             setSubmitting(false);
         }
@@ -158,6 +166,21 @@ export default function Login() {
                             </div>
                             {errors.password && <p className="mt-1 text-[11px] font-bold text-red-300">{errors.password[0]}</p>}
                         </div>
+
+                        {turnstile.enabled && (
+                            <div>
+                                <TurnstileWidget
+                                    siteKey={turnstile.siteKey}
+                                    theme="dark"
+                                    widgetRef={turnstile.widgetRef}
+                                    onToken={(token) => {
+                                        turnstile.setToken(token);
+                                        if (token) setErrors((current) => ({ ...current, turnstile: undefined }));
+                                    }}
+                                />
+                                {errors.turnstile && <p role="alert" className="mt-1.5 text-[11px] font-bold text-red-300">{errors.turnstile[0]}</p>}
+                            </div>
+                        )}
 
                         <button type="submit" disabled={submitting}
                             className="group relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-r from-lime-400 to-emerald-500 px-4 py-4 text-sm font-black text-emerald-950 shadow-lg shadow-lime-500/25 transition-all hover:from-lime-300 hover:to-emerald-400 hover:shadow-lime-400/40 active:scale-[0.98] disabled:opacity-70">
