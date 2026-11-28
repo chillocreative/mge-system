@@ -310,7 +310,7 @@ export default function Dashboard() {
             <div>
                 <p className="text-sm font-medium text-gray-400">{today}</p>
                 <h1 className="mt-1 text-[28px] font-semibold tracking-tight text-gray-900 sm:text-3xl">
-                    {greeting()}, {user?.first_name}
+                    {greeting()}, {user?.full_name || user?.first_name}
                 </h1>
             </div>
 
