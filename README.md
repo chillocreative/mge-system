@@ -116,3 +116,4 @@ Additional operational and feature documentation is available in `docs/`, includ
 ## License
 
 This project is based on Laravel and its dependencies. Refer to the repository owner for the application's distribution and licensing terms.
+
