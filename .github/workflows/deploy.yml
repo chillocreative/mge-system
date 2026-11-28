@@ -8,14 +8,23 @@ on:
     branches:
       - main
 
+# One deploy at a time. A deploy in progress is never interrupted half-way (composer, migrate).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
     steps:
       - name: Execute Remote SSH Commands
         uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
+        env:
+          # The commit CI actually tested, not whatever main points to by now.
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
         with:
+          envs: DEPLOY_SHA
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -33,7 +42,20 @@ jobs:
             #    production served no CSS or JS until the deploy was re-run.
             #    A deploy that fails must leave the site exactly as it was.
             git fetch origin
-            git reset --hard origin/main
+
+            # Deploy exactly the tested commit: it must be on main, and it must not
+            # take production backwards if a newer commit was deployed first.
+            if ! git merge-base --is-ancestor "$DEPLOY_SHA" origin/main; then
+              echo "ERROR: $DEPLOY_SHA is not on main. Nothing deployed." >&2
+              exit 1
+            fi
+            if [ "$(git rev-parse HEAD)" != "$DEPLOY_SHA" ] \
+              && git merge-base --is-ancestor "$DEPLOY_SHA" HEAD \
+              && git merge-base --is-ancestor HEAD origin/main; then
+              echo "A newer commit is already deployed. Skipping $DEPLOY_SHA."
+              exit 0
+            fi
+            git reset --hard "$DEPLOY_SHA"
 
             # 1b. Remove build assets left over from older deploys.
             #     git reset --hard has already restored every committed asset, so
